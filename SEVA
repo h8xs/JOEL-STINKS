@@ -1,0 +1,560 @@
+-- SERVICES
+local Players = game:GetService("Players")
+local TweenService = game:GetService("TweenService")
+local UIS = game:GetService("UserInputService")
+local Lighting = game:GetService("Lighting")
+
+local player = Players.LocalPlayer
+
+--------------------------------------------------
+-- GUI ROOT
+--------------------------------------------------
+local gui = Instance.new("ScreenGui")
+gui.Name = "RemoteScraperUI"
+gui.IgnoreGuiInset = true
+gui.ResetOnSpawn = false
+gui.DisplayOrder = 999999
+gui.Parent = player:WaitForChild("PlayerGui")
+
+--------------------------------------------------
+-- BLUR EFFECT
+--------------------------------------------------
+local blur = Instance.new("BlurEffect")
+blur.Size = 0
+blur.Parent = Lighting
+
+local function tweenBlur(targetSize, duration, style, dir)
+    TweenService:Create(blur, TweenInfo.new(duration or 0.25, style or Enum.EasingStyle.Quad, dir or Enum.EasingDirection.Out), {Size = targetSize}):Play()
+end
+
+--------------------------------------------------
+-- NOTIFICATIONS (BOTTOM RIGHT, ALWAYS TOP)
+--------------------------------------------------
+local notifHolder = Instance.new("Frame", gui)
+notifHolder.Size = UDim2.fromScale(1,1)
+notifHolder.BackgroundTransparency = 1
+notifHolder.ZIndex = 10000
+
+local function notify(text)
+	local frame = Instance.new("Frame")
+	frame.Parent = notifHolder
+	frame.AutomaticSize = Enum.AutomaticSize.XY
+	frame.AnchorPoint = Vector2.new(1,1)
+	frame.Position = UDim2.new(1, 300, 1, -20)
+	frame.BackgroundColor3 = Color3.fromRGB(35,35,35)
+	frame.BorderSizePixel = 0
+	frame.ZIndex = 10001
+	Instance.new("UICorner", frame).CornerRadius = UDim.new(0,8)
+
+	local label = Instance.new("TextLabel")
+	label.Parent = frame
+	label.AutomaticSize = Enum.AutomaticSize.XY
+	label.BackgroundTransparency = 1
+	label.TextWrapped = false
+	label.TextXAlignment = Enum.TextXAlignment.Left
+	label.Text = text
+	label.Font = Enum.Font.Code
+	label.TextSize = 14
+	label.TextColor3 = Color3.new(1,1,1)
+	label.ZIndex = 10002
+
+	local pad = Instance.new("UIPadding", label)
+	pad.PaddingTop = UDim.new(0,8)
+	pad.PaddingBottom = UDim.new(0,8)
+	pad.PaddingLeft = UDim.new(0,12)
+	pad.PaddingRight = UDim.new(0,12)
+
+	TweenService:Create(frame, TweenInfo.new(0.35, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
+		Position = UDim2.new(1, -20, 1, -20)
+	}):Play()
+
+	task.delay(2.5, function()
+		TweenService:Create(frame, TweenInfo.new(0.35, Enum.EasingStyle.Quint, Enum.EasingDirection.In), {
+			Position = UDim2.new(1, 300, 1, -20)
+		}):Play()
+		task.delay(0.4, function()
+			frame:Destroy()
+		end)
+	end)
+end
+
+--------------------------------------------------
+-- STARTUP / LOADING UI
+--------------------------------------------------
+local startFrame = Instance.new("Frame", gui)
+startFrame.Size = UDim2.new(0,260,0,120)
+startFrame.AnchorPoint = Vector2.new(0.5,0.5)
+startFrame.Position = UDim2.new(0.5,0,0.5,0)
+startFrame.BackgroundColor3 = Color3.fromRGB(20,20,20)
+startFrame.BorderSizePixel = 0
+startFrame.ZIndex = 50
+Instance.new("UICorner", startFrame).CornerRadius = UDim.new(0,10)
+
+local quote = Instance.new("TextLabel", startFrame)
+quote.Size = UDim2.new(1,-20,1,-20)
+quote.Position = UDim2.new(0,10,0,10)
+quote.BackgroundTransparency = 1
+quote.TextWrapped = true
+quote.Text = "It's not about what information you have,\nit's about what you do with that information."
+quote.Font = Enum.Font.Code
+quote.TextSize = 16
+quote.TextColor3 = Color3.fromRGB(255,255,255)
+quote.TextStrokeColor3 = Color3.fromRGB(156,156,156)
+quote.TextStrokeTransparency = 0
+quote.TextTransparency = 0
+quote.ZIndex = 51
+
+--------------------------------------------------
+-- MAIN UI
+--------------------------------------------------
+local main = Instance.new("Frame", gui)
+main.Visible = false
+main.Size = UDim2.fromScale(0.55,0.6)
+main.AnchorPoint = Vector2.new(0.5,0.5)
+main.Position = UDim2.new(0.5,0,0.5,0)
+main.BackgroundColor3 = Color3.fromRGB(20,20,20)
+main.BorderSizePixel = 0
+main.ZIndex = 10
+Instance.new("UICorner", main).CornerRadius = UDim.new(0,10)
+
+-- ======= Robust Extras Drop-Up (replace any older Extras code with this) =======
+local TweenService = game:GetService("TweenService")
+local RunService = game:GetService("RunService")
+
+-- sanity checks: require 'main' to exist
+if not main then
+	warn("Extras drop-up: 'main' not found. Paste this under your main frame creation.")
+	return
+end
+
+-- cleanup any prior extras UI we created earlier
+if main:FindFirstChild("ExtrasPanel_Robust") then main.ExtrasPanel_Robust:Destroy() end
+if main:FindFirstChild("ExtrasButton_Robust") then main.ExtrasButton_Robust:Destroy() end
+
+-- find content/minimize if they exist (safe)
+local hasContent = pcall(function() return content end)
+local contentRef = hasContent and content or nil
+local minimizeRef = (minimize ~= nil) and minimize or nil
+
+-- --- Extras button (exact bottom-left spot on main)
+local extrasBtn = Instance.new("TextButton")
+extrasBtn.Name = "ExtrasButton_Robust"
+extrasBtn.Parent = main
+extrasBtn.Size = UDim2.new(0,140,0,32)
+extrasBtn.Position = UDim2.new(0,0,1,0) -- bottom-left of main
+extrasBtn.AnchorPoint = Vector2.new(0,1)
+extrasBtn.Text = "Extras"
+extrasBtn.Font = Enum.Font.Code
+extrasBtn.TextSize = 14
+extrasBtn.TextColor3 = Color3.new(1,1,1)
+extrasBtn.BackgroundColor3 = Color3.fromRGB(45,45,45) -- match your GUI
+extrasBtn.ZIndex = 10002
+extrasBtn.AutoButtonColor = true
+Instance.new("UICorner", extrasBtn).CornerRadius = UDim.new(0,6)
+
+-- --- Panel (collapsed initially). Position its bottom at top of extrasBtn so it grows UP
+local panel = Instance.new("Frame")
+panel.Name = "ExtrasPanel_Robust"
+panel.Parent = main
+panel.Size = UDim2.new(0,140,0,0) -- collapsed start
+panel.Position = UDim2.new(0, 0, 1, -extrasBtn.Size.Y.Offset) -- bottom sits at top of extras button
+panel.AnchorPoint = Vector2.new(0,1) -- bottom anchor -> growth is upward
+panel.BackgroundColor3 = extrasBtn.BackgroundColor3 -- match Extras
+panel.BorderSizePixel = 0
+panel.ZIndex = 10001
+panel.ClipsDescendants = true
+Instance.new("UICorner", panel).CornerRadius = UDim.new(0,6)
+panel.Visible = false
+
+-- layout inside panel: center the children vertically
+local layout = Instance.new("UIListLayout")
+layout.Parent = panel
+layout.Padding = UDim.new(0,8)
+layout.SortOrder = Enum.SortOrder.LayoutOrder
+layout.HorizontalAlignment = Enum.HorizontalAlignment.Center
+layout.VerticalAlignment = Enum.VerticalAlignment.Center -- center vertically
+
+-- helper to create sub buttons
+local function makeSubButton(name, callback)
+	local btn = Instance.new("TextButton")
+	btn.Size = UDim2.new(0,120,0,26)
+	btn.BackgroundColor3 = Color3.fromRGB(55,55,55)
+	btn.TextColor3 = Color3.new(1,1,1)
+	btn.Font = Enum.Font.Code
+	btn.TextSize = 13
+	btn.Text = name
+	btn.ZIndex = 10004
+	btn.Parent = panel
+	Instance.new("UICorner", btn).CornerRadius = UDim.new(0,5)
+	if callback then
+		btn.MouseButton1Click:Connect(callback)
+	end
+	return btn
+end
+
+-- create buttons in order bottom->top so when panel grows they appear correctly
+-- create buttons in order bottom->top so panel grows correctly
+makeSubButton("Index", function()
+	pcall(function()
+		loadstring(game:HttpGet("https://raw.githubusercontent.com/memeenjoyer43/darkdex/refs/heads/main/script"))()
+	end)
+end) -- bottom
+
+makeSubButton("Inf Yield", function()
+	pcall(function()
+		loadstring(game:HttpGet('https://raw.githubusercontent.com/EdgeIY/infiniteyield/master/source'))()
+	end)
+end) -- middle
+
+makeSubButton("Remote Spy", function()
+	pcall(function()
+		loadstring(game:HttpGetAsync("https://raw.githubusercontent.com/78n/SimpleSpy/main/SimpleSpyBeta.lua"))()
+	end)
+end) -- top
+
+
+-- wait layout measurement
+local function waitLayoutUpdate(timeout)
+	local t0 = tick()
+	while layout.AbsoluteContentSize.Y == 0 and tick() - t0 < (timeout or 0.5) do
+		RunService.Heartbeat:Wait()
+	end
+end
+
+-- compute desired panel height with a cushion so panel rises enough but doesn't cover the Extras button
+local function computePanelHeight()
+	waitLayoutUpdate(0.25)
+	local contentH = layout.AbsoluteContentSize.Y
+	local cushion = 28 -- increase to raise panel more
+	return contentH + cushion
+end
+
+-- toggle open/close with tween (panel anchored bottom so size increase makes it grow upward)
+local open = false
+extrasBtn.MouseButton1Click:Connect(function()
+	open = not open
+
+	if open then
+		local targetH = computePanelHeight()
+		panel.Size = UDim2.new(0,140,0,0)
+		panel.Visible = true
+		TweenService:Create(panel, TweenInfo.new(0.22, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+			Size = UDim2.new(0,140,0,targetH)
+		}):Play()
+		-- optionally blur if tweenBlur exists
+		if tweenBlur then pcall(tweenBlur, 16, 0.2) end
+	else
+		TweenService:Create(panel, TweenInfo.new(0.18, Enum.EasingStyle.Quad, Enum.EasingDirection.In), {
+			Size = UDim2.new(0,140,0,0)
+		}):Play()
+		if tweenBlur then pcall(tweenBlur, 0, 0.22) end
+		task.delay(0.20, function()
+			if not open then
+				panel.Visible = false
+			end
+		end)
+	end
+end)
+
+-- Keep extras button visibility in sync with main's content visibility (minimize behavior)
+-- If `content` exists, watch its Visible property; if hidden, hide extras and close panel.
+if contentRef then
+	-- initial visibility match
+	extrasBtn.Visible = contentRef.Visible
+
+	contentRef:GetPropertyChangedSignal("Visible"):Connect(function()
+		local visibleNow = contentRef.Visible
+		extrasBtn.Visible = visibleNow
+		-- close panel smoothly if content hidden
+		if not visibleNow and panel.Visible then
+			open = false
+			TweenService:Create(panel, TweenInfo.new(0.18, Enum.EasingStyle.Quad, Enum.EasingDirection.In), {
+				Size = UDim2.new(0,140,0,0)
+			}):Play()
+			task.delay(0.18, function()
+				panel.Visible = false
+			end)
+			-- clear blur if any
+			if tweenBlur then pcall(tweenBlur, 0, 0.18) end
+		end
+	end)
+else
+	-- if content not present (unexpected), ensure extras visible by default
+	extrasBtn.Visible = true
+end
+
+-- done
+
+
+-- TOP BAR
+local topBar = Instance.new("Frame", main)
+topBar.Size = UDim2.new(1,0,0,44)
+topBar.BackgroundColor3 = Color3.fromRGB(28,28,28)
+topBar.BorderSizePixel = 0
+topBar.ZIndex = 11
+Instance.new("UICorner", topBar).CornerRadius = UDim.new(0,10)
+
+local title = Instance.new("TextLabel", topBar)
+title.Size = UDim2.new(1,-120,1,0)
+title.Position = UDim2.new(0,12,0,0)
+title.BackgroundTransparency = 1
+title.Text = "Remote Scraper"
+title.Font = Enum.Font.Code
+title.TextSize = 16
+title.TextXAlignment = Enum.TextXAlignment.Left
+title.TextColor3 = Color3.fromRGB(230,230,230)
+title.ZIndex = 12
+
+local close = Instance.new("TextButton", topBar)
+close.Size = UDim2.new(0,32,0,32)
+close.Position = UDim2.new(1,-40,0.5,-16)
+close.Text = "X"
+close.Font = Enum.Font.Code
+close.TextSize = 16
+close.TextColor3 = Color3.new(1,1,1)
+close.BackgroundColor3 = Color3.fromRGB(120,40,40)
+close.ZIndex = 12
+Instance.new("UICorner", close).CornerRadius = UDim.new(0,6)
+
+local minimize = Instance.new("TextButton", topBar)
+minimize.Size = UDim2.new(0,32,0,32)
+minimize.Position = UDim2.new(1,-80,0.5,-16)
+minimize.Text = "–"
+minimize.Font = Enum.Font.Code
+minimize.TextSize = 20
+minimize.TextColor3 = Color3.new(1,1,1)
+minimize.BackgroundColor3 = Color3.fromRGB(70,70,70)
+minimize.ZIndex = 12
+Instance.new("UICorner", minimize).CornerRadius = UDim.new(0,6)
+
+--------------------------------------------------
+-- CONTENT
+--------------------------------------------------
+local content = Instance.new("Frame", main)
+content.Position = UDim2.new(0,0,0,44)
+content.Size = UDim2.new(1,0,1,-44)
+content.BackgroundTransparency = 1
+content.ZIndex = 11
+
+local scrape = Instance.new("TextButton", content)
+scrape.Size = UDim2.new(1,-20,0,36)
+scrape.Position = UDim2.new(0,10,0,10)
+scrape.Text = "Scrape Remotes"
+scrape.Font = Enum.Font.Code
+scrape.TextSize = 16
+scrape.TextColor3 = Color3.new(1,1,1)
+scrape.BackgroundColor3 = Color3.fromRGB(45,45,45)
+scrape.ZIndex = 12
+Instance.new("UICorner", scrape).CornerRadius = UDim.new(0,8)
+
+local list = Instance.new("ScrollingFrame", content)
+list.Position = UDim2.new(0,10,0,56)
+list.Size = UDim2.new(1,-20,1,-100)
+list.AutomaticCanvasSize = Enum.AutomaticSize.Y
+list.ScrollBarImageTransparency = 0.3
+list.BackgroundColor3 = Color3.fromRGB(25,25,25)
+list.ZIndex = 12
+Instance.new("UICorner", list).CornerRadius = UDim.new(0,8)
+
+local layout = Instance.new("UIListLayout", list)
+layout.Padding = UDim.new(0,6)
+
+--------------------------------------------------
+-- SCRAPER
+--------------------------------------------------
+local allowed = {
+	RemoteEvent=true,
+	RemoteFunction=true,
+	BindableEvent=true,
+	BindableFunction=true,
+	UnreliableRemoteEvent=true
+}
+
+scrape.MouseButton1Click:Connect(function()
+	for _,c in ipairs(list:GetChildren()) do
+		if c:IsA("Frame") then c:Destroy() end
+	end
+
+	for _,inst in ipairs(game:GetDescendants()) do
+		if allowed[inst.ClassName] and not inst:IsDescendantOf(workspace) then
+			local row = Instance.new("Frame", list)
+			row.Size = UDim2.new(1,0,0,28)
+			row.BackgroundTransparency = 1
+			row.ZIndex = 13
+
+			local path = Instance.new("TextBox", row)
+			path.Size = UDim2.new(0.75,-5,1,0)
+			path.BackgroundColor3 = Color3.fromRGB(35,35,35)
+			path.Text = inst:GetFullName()
+			path.Font = Enum.Font.Code
+			path.TextSize = 13
+			path.TextXAlignment = Enum.TextXAlignment.Left
+			path.ClearTextOnFocus = false
+			path.TextEditable = false
+			path.TextTruncate = Enum.TextTruncate.AtEnd
+			path.TextColor3 = Color3.fromRGB(230,230,230)
+			path.CursorPosition = -1
+			path.ZIndex = 14
+			Instance.new("UICorner", path).CornerRadius = UDim.new(0,6)
+
+			local view = Instance.new("TextButton", row)
+			view.Size = UDim2.new(0.25,-5,1,0)
+			view.Position = UDim2.new(0.75,5,0,0)
+			view.Text = "View Type"
+			view.Font = Enum.Font.Code
+			view.TextSize = 13
+			view.TextColor3 = Color3.new(1,1,1)
+			view.BackgroundColor3 = Color3.fromRGB(70,70,70)
+			view.ZIndex = 14
+			Instance.new("UICorner", view).CornerRadius = UDim.new(0,6)
+
+			view.MouseButton1Click:Connect(function()
+				notify(inst.ClassName)
+			end)
+		end
+	end
+end)
+
+--------------------------------------------------
+-- CREDIT (ABOVE EVERYTHING)
+--------------------------------------------------
+local credit = Instance.new("TextLabel", main)
+credit.Size = UDim2.new(1,0,0,24)
+credit.AnchorPoint = Vector2.new(0.5,1)
+credit.Position = UDim2.new(0.5,0,1,-28)
+credit.BackgroundTransparency = 1
+credit.Text = "💎 Script By @fake314 & @h8xs on Discord"
+credit.Font = Enum.Font.Code
+credit.TextSize = 18
+credit.TextColor3 = Color3.fromRGB(40,70,150)
+credit.TextStrokeTransparency = 0.6
+credit.ZIndex = 9999
+
+credit.MouseEnter:Connect(function()
+	TweenService:Create(credit, TweenInfo.new(0.25), {
+		TextColor3 = Color3.fromRGB(120,180,255),
+		TextStrokeTransparency = 0
+	}):Play()
+end)
+
+credit.MouseLeave:Connect(function()
+	TweenService:Create(credit, TweenInfo.new(0.25), {
+		TextColor3 = Color3.fromRGB(40,70,150),
+		TextStrokeTransparency = 0.6
+	}):Play()
+end)
+
+--------------------------------------------------
+-- MINIMIZE / CLOSE / DRAG (with motion blur)
+--------------------------------------------------
+local minimized = false
+minimize.MouseButton1Click:Connect(function()
+	minimized = not minimized
+	content.Visible = not minimized
+	credit.Visible = not minimized
+	TweenService:Create(main, TweenInfo.new(0.25), {
+		Size = minimized and UDim2.new(0,240,0,44) or UDim2.fromScale(0.55,0.6)
+	}):Play()
+end)
+
+-- toggle Extras and panel along with main content when minimize/unminimize
+minimize.MouseButton1Click:Connect(function()
+    -- toggle content visibility first
+    local minimized = content.Visible -- true if currently visible
+    content.Visible = not minimized
+    credit.Visible = not minimized
+
+    -- hide/show extras button
+    if extrasBtn then
+        extrasBtn.Visible = not minimized
+    end
+    -- hide panel if open
+    if panel and panel.Visible then
+        TweenService:Create(panel, TweenInfo.new(0.18, Enum.EasingStyle.Quad, Enum.EasingDirection.In), {
+            Size = UDim2.new(panel.Size.X.Scale, panel.Size.X.Offset, 0, 0)
+        }):Play()
+        task.delay(0.18, function()
+            panel.Visible = false
+        end)
+    end
+end)
+
+
+close.MouseButton1Click:Connect(function()
+	gui:Destroy()
+end)
+
+local dragging, dragStart, startPos
+topBar.InputBegan:Connect(function(i)
+	if i.UserInputType == Enum.UserInputType.MouseButton1 then
+		dragging = true
+		dragStart = i.Position
+		startPos = main.Position
+
+		-- Motion blur while dragging
+		tweenBlur(12, 0.2, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+	end
+end)
+
+UIS.InputChanged:Connect(function(i)
+	if dragging and i.UserInputType == Enum.UserInputType.MouseMovement then
+		local d = i.Position - dragStart
+		main.Position = UDim2.new(startPos.X.Scale,startPos.X.Offset+d.X,startPos.Y.Scale,startPos.Y.Offset+d.Y)
+	end
+end)
+
+UIS.InputEnded:Connect(function(i)
+	if i.UserInputType == Enum.UserInputType.MouseButton1 then
+		dragging = false
+		-- Fade blur out when done dragging
+		tweenBlur(0, 0.4, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+	end
+end)
+
+--------------------------------------------------
+-- STARTUP TRANSITION (blur stays until GUI fully ready)
+--------------------------------------------------
+local guiLoaded = false
+
+-- invisible full-screen input blocker
+local inputBlocker = Instance.new("Frame")
+inputBlocker.Size = UDim2.fromScale(1,1)
+inputBlocker.BackgroundTransparency = 1
+inputBlocker.ZIndex = 100000 -- above everything
+inputBlocker.Parent = gui
+
+-- fade in blur
+tweenBlur(24, 1.5, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+
+-- wait 3 seconds for quote
+task.delay(3, function()
+	local loadingTween = TweenService:Create(startFrame, TweenInfo.new(2, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+		Size = UDim2.fromScale(0.55, 0.6)
+	})
+	loadingTween:Play()
+
+	-- after tween completes
+	loadingTween.Completed:Connect(function()
+		-- small delay to ensure all GUI children (buttons, content) are fully loaded
+		task.delay(0.15, function()
+			startFrame:Destroy()
+			main.Visible = true
+			guiLoaded = true
+			-- fade out blur now
+			tweenBlur(0, 1.5, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+			inputBlocker:Destroy()
+		end)
+	end)
+end)
+
+-- block all input until GUI is fully loaded
+inputBlocker.InputBegan:Connect(function() end)
+inputBlocker.InputChanged:Connect(function() end)
+
+-- TOGGLE GUI WITH Q
+UIS.InputBegan:Connect(function(input, processed)
+    if processed then return end -- ignore input if it's already used by Roblox
+    if input.UserInputType == Enum.UserInputType.Keyboard and input.KeyCode == Enum.KeyCode.Q then
+        main.Visible = not main.Visible
+    end
+end)
